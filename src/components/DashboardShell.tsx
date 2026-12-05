@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
-  PlusCircle,
+  ClipboardPlus,
   CheckSquare,
   BarChart3,
   Sliders,
@@ -18,8 +18,10 @@ import {
   X,
   Globe,
   UserCircle,
+  ChevronRight,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { PwaInstallButton, PwaInstallBanner } from "@/components/PwaInstallPrompt";
 import { useLocale } from "@/components/Providers";
 import type { RoleCode } from "@prisma/client";
 
@@ -70,8 +72,8 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
 
   const navItems = [
     { href: "/dashboard", label: t.myPerformance, icon: LayoutDashboard, show: true },
-    { href: "/dashboard/submit", label: t.submitActivity, icon: PlusCircle, show: true },
-    { href: "/dashboard/profile", label: locale === "bn" ? "আমার প্রোফাইল" : "My Profile", icon: UserCircle, show: true },
+    { href: "/dashboard/submit", label: t.submitActivity, icon: ClipboardPlus, show: true },
+    { href: "/dashboard/profile", label: t.myProfile, icon: UserCircle, show: true },
     { href: "/dashboard/approvals", label: t.approvals, icon: CheckSquare, show: isApprover },
     { href: "/dashboard/reports", label: t.reports, icon: BarChart3, show: isApprover },
     { href: "/dashboard/admin/scoring", label: t.scoringConfig, icon: Sliders, show: isAdmin },
@@ -80,41 +82,67 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
   ].filter((item) => item.show);
 
   const bottomNavItems = [
-    { href: "/dashboard", label: locale === "bn" ? "স্কোর" : "Home", icon: LayoutDashboard, show: true },
-    { href: "/dashboard/submit", label: locale === "bn" ? "জমা" : "Submit", icon: PlusCircle, show: true },
+    { href: "/dashboard", label: locale === "bn" ? "ড্যাশবোর্ড" : "Home", icon: LayoutDashboard, show: true },
+    { href: "/dashboard/submit", label: locale === "bn" ? "রিপোর্ট" : "Submit", icon: ClipboardPlus, show: true },
     { href: "/dashboard/approvals", label: locale === "bn" ? "অনুমোদন" : "Approve", icon: CheckSquare, show: isApprover },
+    { href: "/dashboard/reports", label: locale === "bn" ? "র‍্যাংকিং" : "Reports", icon: BarChart3, show: isApprover && !isAdmin },
     { href: "/dashboard/profile", label: locale === "bn" ? "প্রোফাইল" : "Profile", icon: UserCircle, show: true },
-  ].filter((item) => item.show);
+  ]
+    .filter((item) => item.show)
+    .slice(0, 4);
+
+  const initials = user.name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-slate-100 text-slate-900 overflow-x-hidden max-w-full">
-      {/* Mobile overlay */}
+    <div className="min-h-screen flex bg-canvas text-ink overflow-x-hidden max-w-full">
+      {/* Mobile drawer overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-ink/50 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Futuristic Cyber-Emerald Sidebar */}
+      {/* Bangladesh Heritage Deep Green Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-gradient-to-b from-slate-950 via-slate-900 to-emerald-950 text-slate-100 flex flex-col border-r border-emerald-500/15 transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 lg:w-64 bg-gradient-to-b from-brand-800 via-brand-900 to-brand-950 text-white flex flex-col border-r border-brand-700/40 shadow-2xl lg:shadow-none transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="h-16 flex items-center justify-between px-5 border-b border-emerald-500/15">
-          <Link href="/dashboard" className="flex items-center gap-2.5 font-display font-bold text-lg tracking-tight">
-            <BrandLogo className="w-9 h-9" />
-            <span className="bg-gradient-to-r from-white via-emerald-200 to-cyan-300 bg-clip-text text-transparent">
-              {t.appName}
-            </span>
+        <div className="civic-stripe h-1 w-full shrink-0" />
+
+        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10">
+          <Link
+            href="/dashboard"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center gap-3 min-w-0"
+          >
+            <BrandLogo className="w-9 h-9 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-display font-extrabold text-base tracking-tight text-white truncate leading-none">
+                {t.appName}
+              </p>
+              <p className="text-[10px] text-brand-200/80 font-medium truncate mt-1">
+                {locale === "bn" ? "সবার আগে বাংলাদেশ" : "Sobar Age Bangladesh"}
+              </p>
+            </div>
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation menu"
+            className="lg:hidden p-1.5 rounded-lg text-brand-200 hover:text-white hover:bg-white/10"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
@@ -127,37 +155,54 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`group flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   active
-                    ? "bg-gradient-to-r from-emerald-500/90 to-teal-600/90 text-white shadow-lg shadow-emerald-900/40 border border-emerald-400/30"
-                    : "text-slate-300 hover:bg-white/5 hover:text-emerald-200"
+                    ? "bg-white text-brand-800 shadow-sm font-semibold"
+                    : "text-brand-100/90 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? "text-crimson-600" : "text-brand-200/80 group-hover:text-gold-400"
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {active && <ChevronRight className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-emerald-500/15 bg-slate-950/40 space-y-3">
-          <div className="text-xs">
-            <p className="font-semibold text-white truncate">{user.name}</p>
-            <p className="text-slate-400 truncate">{user.email}</p>
-            <div className="flex flex-wrap gap-1 mt-2">
-              {user.roles.map((r) => (
-                <span
-                  key={r}
-                  className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold"
-                >
-                  {r}
-                </span>
-              ))}
+        <div className="p-4 border-t border-white/10 bg-brand-950/50 space-y-3">
+          <PwaInstallButton />
+
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-brand-700 border border-gold-400/35 flex items-center justify-center text-xs font-bold text-white shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-white truncate">{user.name}</p>
+              <p className="text-[11px] text-brand-200/75 truncate">{user.email}</p>
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-1">
+            {user.roles.map((r) => (
+              <span
+                key={r}
+                className="px-2 py-0.5 rounded-md bg-white/10 border border-white/10 text-gold-200 text-[10px] font-semibold tracking-wide"
+              >
+                {r}
+              </span>
+            ))}
+          </div>
+
           <button
+            type="button"
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 hover:text-rose-200 border border-white/10 text-slate-200 text-xs font-medium transition"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-crimson-600 text-white text-xs font-semibold transition"
           >
             <LogOut className="w-3.5 h-3.5" />
             {t.signOut}
@@ -165,84 +210,125 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 sm:h-16 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-3 sm:px-4 lg:px-8 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-2.5">
-            <Link href="/dashboard" className="lg:hidden flex items-center gap-2">
-              <BrandLogo className="w-8 h-8" />
-              <span className="font-display font-bold text-sm text-slate-900">{t.appName}</span>
-            </Link>
-            <div className="hidden lg:flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <h2 className="text-sm font-bold text-slate-800 tracking-tight">
-                {t.appFullName}
-              </h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* Language Switcher */}
-            <button
-              onClick={() => setLocale(locale === "en" ? "bn" : "en")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 transition shadow-sm"
-            >
-              <Globe className="w-3.5 h-3.5 text-emerald-600" />
-              {locale === "en" ? "বাংলা" : "English"}
-            </button>
-
-            {/* Notifications */}
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setNotifOpen(!notifOpen);
-                  if (!notifOpen && unreadCount > 0) markAllRead();
-                }}
-                className="relative p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 transition shadow-sm"
-              >
-                <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
-                    {unreadCount}
+        {/* Top Civic Stripe + Crisp Editorial Header */}
+        <div className="sticky top-0 z-30">
+          <div className="civic-stripe h-1 w-full" />
+          <header className="h-14 sm:h-16 bg-white/95 backdrop-blur-md border-b border-stone-200/90 px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link href="/dashboard" className="lg:hidden flex items-center gap-2 min-w-0">
+                <BrandLogo className="w-8 h-8 shrink-0" />
+                <div className="min-w-0">
+                  <span className="block font-display font-extrabold text-sm text-brand-800 truncate leading-tight">
+                    {t.appName}
                   </span>
-                )}
+                  <span className="block text-[10px] text-ink-subtle truncate">
+                    {locale === "bn" ? "সবার আগে বাংলাদেশ" : "Member KPI Portal"}
+                  </span>
+                </div>
+              </Link>
+              <div className="hidden lg:block min-w-0">
+                <p className="text-sm font-bold text-ink truncate leading-tight">
+                  {t.appFullName}
+                </p>
+                <p className="text-[11px] text-ink-subtle truncate">{t.orgTagline}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:block">
+                <PwaInstallButton compact />
+              </div>
+
+              {/* Quick Submit Shortcut on Desktop */}
+              {pathname !== "/dashboard/submit" && (
+                <Link
+                  href="/dashboard/submit"
+                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  <ClipboardPlus className="w-3.5 h-3.5" />
+                  {t.submitActivity}
+                </Link>
+              )}
+
+              {/* Bilingual EN / বাংলা Switcher */}
+              <button
+                type="button"
+                onClick={() => setLocale(locale === "en" ? "bn" : "en")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 bg-canvas hover:border-brand-500 text-xs font-semibold text-ink transition"
+              >
+                <Globe className="w-3.5 h-3.5 text-brand-600" />
+                <span>{locale === "en" ? "বাংলা" : "English"}</span>
               </button>
 
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-800">Notifications</span>
-                    <button
-                      onClick={() => setNotifOpen(false)}
-                      className="text-xs text-slate-400 hover:text-slate-600"
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 mt-1">
-                    {notifications.length === 0 ? (
-                      <p className="text-xs text-slate-400 py-4 text-center">No notifications yet.</p>
-                    ) : (
-                      notifications.map((n) => (
-                        <div key={n.id} className="py-2 text-xs">
-                          <p className="font-semibold text-slate-800">{n.title}</p>
-                          <p className="text-slate-600 mt-0.5">{n.message}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
+              {/* Notifications */}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  onClick={() => {
+                    setNotifOpen(!notifOpen);
+                    if (!notifOpen && unreadCount > 0) markAllRead();
+                  }}
+                  className="relative p-2 rounded-xl border border-stone-200 bg-white text-ink-muted hover:text-brand-700 hover:border-brand-500 transition"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-crimson-600 text-white text-[10px] flex items-center justify-center font-bold">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
 
-        <main className="flex-1 p-3 sm:p-5 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto overflow-x-hidden">
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-80 bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden z-50">
+                    <div className="civic-stripe h-0.5" />
+                    <div className="p-3.5">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-stone-100">
+                        <span className="text-xs font-bold text-ink">
+                          {locale === "bn" ? "নোটিফিকেশন" : "Notifications"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setNotifOpen(false)}
+                          className="text-xs font-medium text-ink-subtle hover:text-ink"
+                        >
+                          {locale === "bn" ? "বন্ধ করুন" : "Close"}
+                        </button>
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-stone-100 mt-1">
+                        {notifications.length === 0 ? (
+                          <p className="text-xs text-ink-subtle py-6 text-center">
+                            {locale === "bn" ? "কোনো নোটিফিকেশন নেই।" : "No notifications yet."}
+                          </p>
+                        ) : (
+                          notifications.map((n) => (
+                            <div key={n.id} className="py-2.5 text-xs">
+                              <p className="font-semibold text-ink">{n.title}</p>
+                              <p className="text-ink-muted mt-0.5 leading-relaxed">{n.message}</p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+        </div>
+
+        <main className="flex-1 px-3 sm:px-5 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-10 max-w-7xl w-full mx-auto overflow-x-hidden">
+          <PwaInstallBanner />
           {children}
         </main>
 
-        {/* Android APK-style Mobile Bottom Navigation Bar */}
-        <nav className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-slate-950/95 backdrop-blur-xl border-t border-emerald-500/20 px-2 py-1.5 flex items-center justify-around shadow-2xl">
+        {/* Native-Style Mobile Bottom Navigation Dock */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur-lg border-t border-stone-200 shadow-dock px-2 pt-1.5 pb-safe flex items-center justify-around"
+        >
           {bottomNavItems.map((item) => {
             const Icon = item.icon;
             const active =
@@ -253,20 +339,18 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl min-w-[60px] transition ${
-                  active
-                    ? "text-emerald-400"
-                    : "text-slate-400 hover:text-slate-200"
+                className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl min-w-[60px] transition ${
+                  active ? "text-brand-700" : "text-ink-subtle hover:text-ink"
                 }`}
               >
                 <div
-                  className={`p-1.5 rounded-xl transition ${
-                    active ? "bg-emerald-500/20 ring-1 ring-emerald-400/40" : ""
+                  className={`px-3 py-1 rounded-full transition ${
+                    active ? "bg-brand-50 text-brand-700" : ""
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] font-semibold tracking-tight">
+                <span className={`text-[10px] tracking-tight ${active ? "font-bold" : "font-medium"}`}>
                   {item.label}
                 </span>
               </Link>
@@ -275,12 +359,12 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl min-w-[60px] text-slate-400 hover:text-slate-200 transition"
+            className="flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl min-w-[60px] text-ink-subtle hover:text-ink transition"
           >
-            <div className="p-1.5 rounded-xl">
+            <div className="px-3 py-1 rounded-full">
               <Menu className="w-5 h-5" />
             </div>
-            <span className="text-[10px] font-semibold tracking-tight">
+            <span className="text-[10px] font-medium tracking-tight">
               {locale === "bn" ? "মেনু" : "Menu"}
             </span>
           </button>

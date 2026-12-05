@@ -4,12 +4,18 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Upload,
-  CheckCircle,
+  CheckCircle2,
   AlertCircle,
   Sparkles,
   Send,
   X,
   Paperclip,
+  Plus,
+  Minus,
+  Check,
+  Calendar,
+  FileWarning,
+  RotateCcw,
 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 
@@ -74,12 +80,20 @@ interface RowState {
   files: UploadedFileMeta[];
 }
 
+const EMPTY_ROW: RowState = {
+  quantity: 0,
+  subItemValues: {},
+  notes: "",
+  files: [],
+};
+
 export default function SubmitActivitySheetPage() {
   const router = useRouter();
   const { locale, t } = useLocale();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [periods, setPeriods] = useState<PeriodItem[]>([]);
   const [periodId, setPeriodId] = useState("");
+  const [activeCategoryId, setActiveCategoryId] = useState<string>("ALL");
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -104,12 +118,7 @@ export default function SubmitActivitySheetPage() {
         const initRows: Record<string, RowState> = {};
         for (const c of cats) {
           for (const a of c.activities) {
-            initRows[a.id] = {
-              quantity: 0,
-              subItemValues: {},
-              notes: "",
-              files: [],
-            };
+            initRows[a.id] = { quantity: 0, subItemValues: {}, notes: "", files: [] };
           }
         }
         setRows(initRows);
@@ -118,21 +127,26 @@ export default function SubmitActivitySheetPage() {
   }, []);
 
   function getRow(activityId: string): RowState {
-    return (
-      rows[activityId] ?? {
-        quantity: 0,
-        subItemValues: {},
-        notes: "",
-        files: [],
-      }
-    );
+    return rows[activityId] ?? EMPTY_ROW;
   }
 
   function updateRow(activityId: string, patch: Partial<RowState>) {
     setRows((prev) => ({
       ...prev,
-      [activityId]: { ...getRow(activityId), ...patch },
+      [activityId]: { ...(prev[activityId] ?? EMPTY_ROW), ...patch },
     }));
+  }
+
+  function clearAll() {
+    const reset: Record<string, RowState> = {};
+    for (const c of categories) {
+      for (const a of c.activities) {
+        reset[a.id] = { quantity: 0, subItemValues: {}, notes: "", files: [] };
+      }
+    }
+    setRows(reset);
+    setError("");
+    setSuccess("");
   }
 
   function calcRowPoints(act: ActivityItem): number {
@@ -165,15 +179,32 @@ export default function SubmitActivitySheetPage() {
 
   const allActivities = categories.flatMap((c) => c.activities);
   const filledActivities = allActivities.filter((a) => calcRowPoints(a) > 0);
-  const totalBaseEst = categories.reduce((sum, cat) => {
-    const catSum = cat.activities
-      .filter((a) => !a.rules[0]?.isBonus)
-      .reduce((s, a) => s + calcRowPoints(a), 0);
-    return sum + Math.min(cat.maxPoints, catSum);
-  }, 0);
-  const totalBonusEst = allActivities
-    .filter((a) => a.rules[0]?.isBonus)
-    .reduce((s, a) => s + calcRowPoints(a), 0);
+  const missingProofActivities = filledActivities.filter((a) => {
+    const rule = a.rules[0];
+    return rule?.documentPolicy === "REQUIRED" && getRow(a.id).files.length === 0;
+  });
+
+  const totalBaseEst =
+    Math.round(
+      categories.reduce((sum, cat) => {
+        const catSum = cat.activities
+          .filter((a) => !a.rules[0]?.isBonus)
+          .reduce((s, a) => s + calcRowPoints(a), 0);
+        return sum + Math.min(cat.maxPoints, catSum);
+      }, 0) * 100
+    ) / 100;
+
+  const totalBonusEst =
+    Math.round(
+      allActivities
+        .filter((a) => a.rules[0]?.isBonus)
+        .reduce((s, a) => s + calcRowPoints(a), 0) * 100
+    ) / 100;
+
+  const visibleCategories =
+    activeCategoryId === "ALL"
+      ? categories
+      : categories.filter((c) => c.id === activeCategoryId);
 
   async function handleFileUpload(
     activityId: string,
@@ -214,23 +245,36 @@ export default function SubmitActivitySheetPage() {
     setSuccess("");
 
     if (!periodId) {
-      setError("Please select an open scoring period.");
+      setError(
+        locale === "bn"
+          ? "অনুগ্রহ করে একটি খোলা সময়কাল নির্বাচন করুন।"
+          : "Please select an open scoring period."
+      );
       return;
     }
 
     if (filledActivities.length === 0) {
-      setError("Please enter at least one activity score before submitting.");
+      setError(
+        locale === "bn"
+          ? "জমা দেওয়ার আগে অন্তত একটি কার্যক্রমে পয়েন্ট যোগ করুন।"
+          : "Please fill at least one activity before submitting your report."
+      );
       return;
     }
 
-    // Client-side check for required documents
-    for (const act of filledActivities) {
-      const rule = act.rules[0];
-      const state = getRow(act.id);
-      if (rule?.documentPolicy === "REQUIRED" && state.files.length === 0) {
-        setError(`Proof document is required for "${act.name}".`);
-        return;
-      }
+    if (missingProofActivities.length > 0) {
+      const first = missingProofActivities[0];
+      setError(
+        locale === "bn"
+          ? `"${first.nameBn || first.name}" এর জন্য প্রমাণপত্র আপলোড আবশ্যক।`
+          : `Proof document is required for "${first.name}".`
+      );
+      setActiveCategoryId("ALL");
+      document.getElementById(`activity-${first.id}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      return;
     }
 
     setSubmitting(true);
@@ -259,346 +303,325 @@ export default function SubmitActivitySheetPage() {
       return;
     }
 
-    setSuccess(`Successfully submitted ${data.count} activities!`);
-    setTimeout(() => router.push("/dashboard"), 1200);
+    setSuccess(
+      locale === "bn"
+        ? `সফলভাবে ${data.count} টি কার্যক্রম জমা হয়েছে! ড্যাশবোর্ডে নেওয়া হচ্ছে...`
+        : `Successfully submitted ${data.count} activities! Redirecting to dashboard...`
+    );
+    setTimeout(() => router.push("/dashboard"), 1100);
   }
 
   if (loading) {
-    return <div className="p-8 text-center text-slate-500">{t.loading}</div>;
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-36 rounded-3xl bg-brand-900/15" />
+        <div className="h-64 rounded-2xl bg-white border border-stone-200" />
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-5 pb-12">
-      {/* Sticky Top Control Bar */}
-      <div className="sticky top-16 z-20 bg-gradient-to-r from-slate-950 via-emerald-950 to-slate-900 text-white border border-emerald-500/25 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight">
-            {t.submitActivity} — Scoring Sheet
-          </h1>
-          <p className="text-xs text-slate-300">
-            Enter your scores directly in the sheet below and submit all at once.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={periodId}
-            onChange={(e) => setPeriodId(e.target.value)}
-            className="px-3 py-2 bg-slate-900 border border-emerald-500/30 rounded-xl text-sm font-medium text-white outline-none"
-          >
-            {periods.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs">
-            <span className="text-slate-200">Est. Total: </span>
-            <strong className="text-base text-emerald-300">{Math.round(totalBaseEst * 100) / 100}</strong>
-            {totalBonusEst > 0 && (
-              <span className="ml-1.5 text-cyan-300 font-bold">
-                (+{Math.round(totalBonusEst * 100) / 100} bonus)
-              </span>
-            )}
+    <div className="space-y-5 pb-28 lg:pb-24">
+      {/* Top Heritage Report Entry Header */}
+      <section className="civic-hero rounded-3xl p-5 sm:p-6 text-white shadow-lg border border-brand-700/40">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-gold-200">
+              {locale === "bn" ? "সহজ রিপোর্ট এন্ট্রি ফর্ম" : "Quick Activity Report Entry"}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-0.5">
+              {t.submitActivity}
+            </h1>
+            <p className="text-xs sm:text-sm text-brand-100/85 mt-1">
+              {locale === "bn"
+                ? "ক্যাটাগরি বেছে নিন, সম্পন্ন কাজগুলোতে টিক দিন বা সংখ্যা লিখুন এবং এক ক্লিকে রিপোর্ট জমা দিন।"
+                : "Tap to mark completed tasks, adjust counts with +/- buttons, attach proof where needed, and submit all at once."}
+            </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 sm:flex-none">
+              <Calendar className="w-4 h-4 text-brand-200 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                aria-label="Scoring period"
+                value={periodId}
+                onChange={(e) => setPeriodId(e.target.value)}
+                className="w-full sm:w-auto pl-9 pr-8 py-2.5 bg-brand-950/60 border border-white/20 rounded-xl text-sm font-semibold text-white outline-none focus:border-gold-400"
+              >
+                {periods.map((p) => (
+                  <option key={p.id} value={p.id} className="text-ink bg-white">
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {filledActivities.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAll}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {locale === "bn" ? "রিসেট" : "Reset"}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Category Quick-Jump Tabs */}
+      <div className="sticky top-[60px] sm:top-[68px] z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-2 bg-canvas/95 backdrop-blur-md">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
-            onClick={handleBulkSubmit}
-            disabled={submitting || !!uploadingId}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-white rounded-xl text-sm font-semibold shadow-lg shadow-emerald-950/50 transition"
+            onClick={() => setActiveCategoryId("ALL")}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              activeCategoryId === "ALL"
+                ? "bg-brand-600 text-white border-brand-600 shadow-sm"
+                : "bg-white text-ink-muted border-stone-200 hover:border-brand-400"
+            }`}
           >
-            <Send className="w-4 h-4" />
-            {submitting
-              ? "Submitting..."
-              : `Submit Filled (${filledActivities.length})`}
+            <span>{locale === "bn" ? "সব ক্যাটাগরি" : "All Categories"}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums ${
+                activeCategoryId === "ALL" ? "bg-white/20 text-white" : "bg-canvas text-ink"
+              }`}
+            >
+              {filledActivities.length}/{allActivities.length}
+            </span>
           </button>
+
+          {categories.map((cat) => {
+            const filledInCat = cat.activities.filter((a) => calcRowPoints(a) > 0).length;
+            const selected = activeCategoryId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCategoryId(cat.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                  selected
+                    ? "bg-brand-600 text-white border-brand-600 shadow-sm"
+                    : "bg-white text-ink-muted border-stone-200 hover:border-brand-400"
+                }`}
+              >
+                <span className="truncate max-w-[160px]">
+                  {cat.sortOrder}. {locale === "bn" && cat.nameBn ? cat.nameBn : cat.name}
+                </span>
+                {filledInCat > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums ${
+                      selected ? "bg-gold-400 text-brand-950" : "bg-brand-50 text-brand-700"
+                    }`}
+                  >
+                    {filledInCat}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          {error}
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-crimson-50 border border-crimson-200 text-crimson-700 text-sm font-medium flex items-center gap-2.5"
+        >
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 shrink-0" />
-          {success}
+        <div className="p-4 rounded-2xl bg-brand-50 border border-brand-200 text-brand-800 text-sm font-semibold flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-brand-600" />
+          <span>{success}</span>
         </div>
       )}
 
-      {/* Excel-Style Category Tables */}
+      {/* Category Cards with Easy Interactive Entry Controls */}
       <div className="space-y-6">
-        {categories.map((cat) => {
-          const catSubtotal = cat.activities.reduce(
-            (sum, a) => sum + calcRowPoints(a),
-            0
-          );
+        {visibleCategories.map((cat) => {
+          const catSubtotal =
+            Math.round(cat.activities.reduce((sum, a) => sum + calcRowPoints(a), 0) * 100) / 100;
+          const catPct = Math.min(100, (catSubtotal / Math.max(1, cat.maxPoints)) * 100);
 
           return (
-            <div
-              key={cat.id}
-              className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
-            >
-              {/* Category Header */}
-              <div className="px-4 sm:px-5 py-3 bg-gradient-to-r from-slate-900 to-emerald-950 text-white flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-bold text-sm sm:text-base">
-                    {cat.sortOrder}.{" "}
-                    {locale === "bn" && cat.nameBn ? cat.nameBn : cat.name}
-                  </span>
-                  <span className="text-xs text-slate-300">
-                    (Max {cat.maxPoints} pts)
-                  </span>
+            <section key={cat.id} className="civic-card overflow-hidden">
+              {/* Category Banner */}
+              <div className="px-4 sm:px-6 py-4 bg-brand-900 text-white space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-gold-500 text-brand-950 font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                      {cat.sortOrder}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-bold text-sm sm:text-base text-white truncate">
+                        {locale === "bn" && cat.nameBn ? cat.nameBn : cat.name}
+                      </h2>
+                      <p className="text-[11px] text-brand-200/80">
+                        {locale === "bn" ? `সর্বোচ্চ ${cat.maxPoints} পয়েন্ট` : `Max ${cat.maxPoints} base points`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-bold tabular-nums">
+                    <span className="text-gold-300">{catSubtotal}</span>
+                    <span className="text-brand-200"> / {cat.maxPoints} pts</span>
+                  </div>
                 </div>
-                <div className="text-xs font-semibold bg-slate-800/90 px-3 py-1 rounded-lg">
-                  Claimed: <span className="text-emerald-300">{Math.round(catSubtotal * 100) / 100}</span> / {cat.maxPoints}
+                <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gold-400 rounded-full transition-all duration-300"
+                    style={{ width: `${catPct}%` }}
+                  />
                 </div>
               </div>
 
-              {/* Mobile Card View (No Horizontal Scroll) */}
-              <div className="md:hidden divide-y divide-slate-100">
+              {/* Activity Cards Grid — Clean & Effortless on Mobile + Desktop */}
+              <div className="divide-y divide-stone-100">
                 {cat.activities.map((act) => {
                   const rule = act.rules[0];
                   if (!rule) return null;
                   const state = getRow(act.id);
                   const pts = calcRowPoints(act);
                   const cap = Math.min(rule.maxCap, rule.maxPoints);
+                  const needsProofNow =
+                    pts > 0 && rule.documentPolicy === "REQUIRED" && state.files.length === 0;
+                  const maxUnits =
+                    rule.scoringMethod === "PER_UNIT" && rule.pointsPerUnit
+                      ? Math.ceil(cap / rule.pointsPerUnit)
+                      : 10;
 
                   return (
                     <div
+                      id={`activity-${act.id}`}
                       key={act.id}
-                      className={`p-4 space-y-3 ${pts > 0 ? "bg-emerald-50/40" : "bg-white"}`}
+                      className={`p-4 sm:p-5 transition-colors ${
+                        needsProofNow
+                          ? "bg-crimson-50/40"
+                          : pts > 0
+                          ? "bg-brand-50/45"
+                          : "bg-white hover:bg-canvas/60"
+                      }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="font-semibold text-sm text-slate-900 flex flex-wrap items-center gap-1.5">
-                            <span>{locale === "bn" && act.nameBn ? act.nameBn : act.name}</span>
-                            {rule.isBonus && (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">
-                                BONUS
-                              </span>
-                            )}
-                          </div>
-                          {act.description && (
-                            <p className="text-xs text-slate-500 mt-0.5">{act.description}</p>
-                          )}
-                          <div className="flex flex-wrap gap-1.5 mt-1 text-[10px] text-slate-500">
-                            <span className="px-1.5 py-0.5 bg-slate-100 rounded">{rule.measurementType}</span>
-                            <span>{rule.approvalRequired ? "Approval" : "Auto"}</span>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className={`font-bold text-base ${pts > 0 ? "text-emerald-600" : "text-slate-400"}`}>
-                            {pts}
-                          </span>
-                          <span className="text-xs text-slate-400"> / {cap}</span>
-                        </div>
-                      </div>
-
-                      {rule.scoringMethod === "FIXED" && (
-                        <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                          <input
-                            type="checkbox"
-                            checked={state.quantity > 0}
-                            onChange={(e) =>
-                              updateRow(act.id, { quantity: e.target.checked ? 1 : 0 })
-                            }
-                            className="w-4 h-4 accent-emerald-600 rounded"
-                          />
-                          <span className="text-xs font-semibold text-slate-700">
-                            {state.quantity > 0 ? `Completed (${cap} pts)` : `Mark Done (+${cap})`}
-                          </span>
-                        </label>
-                      )}
-
-                      {rule.scoringMethod === "PER_UNIT" && (
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            value={state.quantity || ""}
-                            placeholder="0"
-                            onChange={(e) =>
-                              updateRow(act.id, { quantity: Math.max(0, Number(e.target.value)) })
-                            }
-                            className="w-24 px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold bg-white"
-                          />
-                          <span className="text-xs text-slate-500">
-                            × {rule.pointsPerUnit ?? 1} ({rule.unitLabel || "unit"})
-                          </span>
-                        </div>
-                      )}
-
-                      {rule.scoringMethod === "SUB_ITEMS" &&
-                        Array.isArray(rule.subItemsConfig) && (
-                          <div className="space-y-2">
-                            {rule.subItemsConfig.map((si) => (
-                              <div key={si.key} className="flex items-center justify-between gap-2">
-                                <span className="text-xs text-slate-600">{si.label}</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={si.maxPoints}
-                                  step="0.25"
-                                  placeholder={`/${si.maxPoints}`}
-                                  value={state.subItemValues[si.key] ?? ""}
-                                  onChange={(e) =>
-                                    updateRow(act.id, {
-                                      subItemValues: {
-                                        ...state.subItemValues,
-                                        [si.key]: Math.max(0, Number(e.target.value)),
-                                      },
-                                    })
-                                  }
-                                  className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {rule.documentPolicy !== "DISABLED" && (
-                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer">
-                            <Upload className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>
-                              {uploadingId === act.id
-                                ? "Uploading..."
-                                : rule.documentPolicy === "REQUIRED"
-                                ? "Upload *"
-                                : "Upload"}
-                            </span>
-                            <input
-                              type="file"
-                              multiple
-                              onChange={(e) => handleFileUpload(act.id, e)}
-                              className="hidden"
-                            />
-                          </label>
-                        )}
-                        <input
-                          type="text"
-                          placeholder="Optional note..."
-                          value={state.notes}
-                          onChange={(e) => updateRow(act.id, { notes: e.target.value })}
-                          className="flex-1 min-w-[140px] px-3 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"
-                        />
-                      </div>
-
-                      {state.files.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {state.files.map((f, idx) => (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                        {/* Column 1: Activity Details */}
+                        <div className="lg:col-span-4 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-bold text-sm sm:text-[15px] text-ink leading-snug">
+                              {locale === "bn" && act.nameBn ? act.nameBn : act.name}
+                            </h3>
                             <span
-                              key={idx}
-                              className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-700"
+                              className={`lg:hidden shrink-0 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+                                pts > 0
+                                  ? "bg-brand-600 text-white"
+                                  : "bg-stone-100 text-ink-subtle"
+                              }`}
                             >
-                              <Paperclip className="w-3 h-3" />
-                              <span className="truncate max-w-[140px]">{f.originalName}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateRow(act.id, {
-                                    files: state.files.filter((_, i) => i !== idx),
-                                  })
-                                }
-                                className="text-red-500"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
+                              {pts} / {cap}
                             </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                          </div>
 
-              {/* Desktop Sheet Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm text-left border-collapse">
-                  <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
-                    <tr>
-                      <th className="px-4 py-2.5 min-w-[220px]">Activity</th>
-                      <th className="px-4 py-2.5 min-w-[210px]">Entry / Score Input</th>
-                      <th className="px-4 py-2.5 min-w-[160px]">Proof Document</th>
-                      <th className="px-4 py-2.5 min-w-[150px]">Note</th>
-                      <th className="px-4 py-2.5 text-right w-24">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {cat.activities.map((act) => {
-                      const rule = act.rules[0];
-                      if (!rule) return null;
-                      const state = getRow(act.id);
-                      const pts = calcRowPoints(act);
-                      const cap = Math.min(rule.maxCap, rule.maxPoints);
+                          {act.description && (
+                            <p className="text-xs text-ink-muted leading-relaxed">
+                              {act.description}
+                            </p>
+                          )}
 
-                      return (
-                        <tr
-                          key={act.id}
-                          className={
-                            pts > 0 ? "bg-brand-50/30" : "hover:bg-slate-50/70"
-                          }
-                        >
-                          {/* Activity Info */}
-                          <td className="px-4 py-3 align-top">
-                            <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
-                              <span>
-                                {locale === "bn" && act.nameBn
-                                  ? act.nameBn
-                                  : act.name}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="px-2 py-0.5 rounded-md bg-stone-100 text-ink-muted text-[10px] font-bold">
+                              {rule.measurementType}
+                            </span>
+                            {rule.isBonus && (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-gold-100 text-gold-700 text-[10px] font-bold">
+                                <Sparkles className="w-2.5 h-2.5" /> BONUS
                               </span>
-                              {rule.isBonus && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">
-                                  <Sparkles className="w-2.5 h-2.5" /> BONUS
-                                </span>
-                              )}
-                            </div>
-                            {act.description && (
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {act.description}
-                              </p>
                             )}
-                            <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-400 font-medium">
-                              <span className="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">
-                                {rule.measurementType}
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                                rule.approvalRequired
+                                  ? "bg-stone-100 text-ink-subtle"
+                                  : "bg-brand-50 text-brand-700"
+                              }`}
+                            >
+                              {rule.approvalRequired
+                                ? locale === "bn"
+                                  ? "অনুমোদন প্রয়োজন"
+                                  : "Needs Approval"
+                                : locale === "bn"
+                                ? "অটো-অনুমোদিত"
+                                : "Auto-Approved"}
+                            </span>
+                            {rule.documentPolicy === "REQUIRED" && (
+                              <span className="px-2 py-0.5 rounded-md bg-crimson-50 text-crimson-700 text-[10px] font-bold">
+                                {locale === "bn" ? "প্রমাণপত্র আবশ্যক *" : "Proof Required *"}
                               </span>
-                              <span>Max {cap} pts</span>
-                              <span>• {rule.approvalRequired ? "Approval" : "Auto"}</span>
-                            </div>
-                          </td>
+                            )}
+                          </div>
+                        </div>
 
-                          {/* Dynamic Entry Input */}
-                          <td className="px-4 py-3 align-top">
-                            {rule.scoringMethod === "FIXED" && (
-                              <label className="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">
-                                <input
-                                  type="checkbox"
-                                  checked={state.quantity > 0}
-                                  onChange={(e) =>
+                        {/* Column 2: Tactile Easy Score Input */}
+                        <div className="lg:col-span-4">
+                          {rule.scoringMethod === "FIXED" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateRow(act.id, { quantity: state.quantity > 0 ? 0 : 1 })
+                              }
+                              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 text-left transition ${
+                                state.quantity > 0
+                                  ? "bg-brand-600 border-brand-600 text-white shadow-sm"
+                                  : "bg-white border-stone-200 hover:border-brand-400 text-ink"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 text-sm font-bold">
+                                <span
+                                  className={`w-5 h-5 rounded-md flex items-center justify-center border ${
+                                    state.quantity > 0
+                                      ? "bg-white text-brand-700 border-white"
+                                      : "border-stone-300 bg-canvas"
+                                  }`}
+                                >
+                                  {state.quantity > 0 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                </span>
+                                {state.quantity > 0
+                                  ? locale === "bn"
+                                    ? "সম্পন্ন হয়েছে"
+                                    : "Completed"
+                                  : locale === "bn"
+                                  ? "সম্পন্ন হিসেবে চিহ্নিত করুন"
+                                  : "Tap to Mark Done"}
+                              </span>
+                              <span
+                                className={`text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${
+                                  state.quantity > 0
+                                    ? "bg-white/20 text-white"
+                                    : "bg-brand-50 text-brand-700"
+                                }`}
+                              >
+                                +{cap} pts
+                              </span>
+                            </button>
+                          )}
+
+                          {rule.scoringMethod === "PER_UNIT" && (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-label="Decrease quantity"
+                                  onClick={() =>
                                     updateRow(act.id, {
-                                      quantity: e.target.checked ? 1 : 0,
+                                      quantity: Math.max(0, (state.quantity || 0) - 1),
                                     })
                                   }
-                                  className="w-4 h-4 accent-brand-600 rounded"
-                                />
-                                <span className="text-xs font-semibold text-slate-700">
-                                  {state.quantity > 0
-                                    ? `Completed (${cap} pts)`
-                                    : `Mark Done (+${cap})`}
-                                </span>
-                              </label>
-                            )}
-
-                            {rule.scoringMethod === "PER_UNIT" && (
-                              <div className="flex items-center gap-2">
+                                  className="w-10 h-10 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 flex items-center justify-center text-ink active:scale-95 transition shrink-0"
+                                >
+                                  <Minus className="w-4 h-4" />
+                                </button>
                                 <input
                                   type="number"
                                   min={0}
@@ -610,152 +633,241 @@ export default function SubmitActivitySheetPage() {
                                       quantity: Math.max(0, Number(e.target.value)),
                                     })
                                   }
-                                  className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold bg-white"
+                                  className="civic-input text-center font-extrabold text-base py-2 tabular-nums"
                                 />
-                                <span className="text-xs text-slate-500">
-                                  × {rule.pointsPerUnit ?? 1} ({rule.unitLabel || "unit"})
-                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Increase quantity"
+                                  onClick={() =>
+                                    updateRow(act.id, {
+                                      quantity: (state.quantity || 0) + 1,
+                                    })
+                                  }
+                                  className="w-10 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center active:scale-95 transition shrink-0"
+                                >
+                                  <Plus className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateRow(act.id, { quantity: maxUnits })}
+                                  className="px-2.5 h-10 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold shrink-0 transition"
+                                >
+                                  Max
+                                </button>
                               </div>
-                            )}
+                              <p className="text-[11px] text-ink-muted tabular-nums">
+                                {state.quantity || 0} {rule.unitLabel || "units"} ×{" "}
+                                {rule.pointsPerUnit ?? 1} pts ={" "}
+                                <strong className="text-brand-700">{pts}</strong> / {cap} pts
+                              </p>
+                            </div>
+                          )}
 
-                            {rule.scoringMethod === "SUB_ITEMS" &&
-                              Array.isArray(rule.subItemsConfig) && (
-                                <div className="space-y-1.5">
-                                  {rule.subItemsConfig.map((si) => (
+                          {rule.scoringMethod === "SUB_ITEMS" &&
+                            Array.isArray(rule.subItemsConfig) && (
+                              <div className="space-y-2 bg-white/80 p-3 rounded-xl border border-stone-200/80">
+                                {rule.subItemsConfig.map((si) => {
+                                  const currentVal = Number(state.subItemValues[si.key] ?? 0);
+                                  return (
                                     <div
                                       key={si.key}
                                       className="flex items-center justify-between gap-2"
                                     >
-                                      <span className="text-[11px] text-slate-600 truncate max-w-[130px]" title={si.label}>
-                                        {si.label}
+                                      <span className="text-xs font-medium text-ink leading-tight flex-1">
+                                        {si.label}{" "}
+                                        <span className="text-ink-subtle tabular-nums">
+                                          (max {si.maxPoints})
+                                        </span>
                                       </span>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={si.maxPoints}
-                                        step="0.25"
-                                        placeholder={`/${si.maxPoints}`}
-                                        value={state.subItemValues[si.key] ?? ""}
-                                        onChange={(e) =>
-                                          updateRow(act.id, {
-                                            subItemValues: {
-                                              ...state.subItemValues,
-                                              [si.key]: Math.max(
-                                                0,
-                                                Number(e.target.value)
-                                              ),
-                                            },
-                                          })
-                                        }
-                                        className="w-16 px-2 py-1 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                                      />
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={si.maxPoints}
+                                          step="0.25"
+                                          placeholder="0"
+                                          value={state.subItemValues[si.key] ?? ""}
+                                          onChange={(e) =>
+                                            updateRow(act.id, {
+                                              subItemValues: {
+                                                ...state.subItemValues,
+                                                [si.key]: Math.min(
+                                                  si.maxPoints,
+                                                  Math.max(0, Number(e.target.value))
+                                                ),
+                                              },
+                                            })
+                                          }
+                                          className="w-16 px-2 py-1.5 border border-stone-300 rounded-lg text-xs font-bold text-center bg-white tabular-nums focus:border-brand-600 outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateRow(act.id, {
+                                              subItemValues: {
+                                                ...state.subItemValues,
+                                                [si.key]: currentVal >= si.maxPoints ? 0 : si.maxPoints,
+                                              },
+                                            })
+                                          }
+                                          className={`px-2 py-1.5 rounded-lg text-[10px] font-bold transition ${
+                                            currentVal >= si.maxPoints
+                                              ? "bg-brand-600 text-white"
+                                              : "bg-brand-50 text-brand-700 hover:bg-brand-100"
+                                          }`}
+                                        >
+                                          {currentVal >= si.maxPoints ? "✓" : "Full"}
+                                        </button>
+                                      </div>
                                     </div>
-                                  ))}
-                                </div>
-                              )}
-                          </td>
-
-                          {/* Proof Upload */}
-                          <td className="px-4 py-3 align-top">
-                            {rule.documentPolicy === "DISABLED" ? (
-                              <span className="text-xs text-slate-400">Not required</span>
-                            ) : (
-                              <div className="space-y-1.5">
-                                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
-                                  <Upload className="w-3.5 h-3.5 text-brand-600" />
-                                  <span>
-                                    {uploadingId === act.id
-                                      ? "Uploading..."
-                                      : rule.documentPolicy === "REQUIRED"
-                                      ? "Upload *"
-                                      : "Upload"}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    multiple
-                                    onChange={(e) => handleFileUpload(act.id, e)}
-                                    className="hidden"
-                                  />
-                                </label>
-                                {state.files.map((f, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-center justify-between gap-1 bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-700"
-                                  >
-                                    <span className="inline-flex items-center gap-1 truncate max-w-[110px]">
-                                      <Paperclip className="w-3 h-3 shrink-0" />
-                                      {f.originalName}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateRow(act.id, {
-                                          files: state.files.filter(
-                                            (_, i) => i !== idx
-                                          ),
-                                        })
-                                      }
-                                      className="text-red-500 hover:text-red-700"
-                                    >
-                                      <X className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
-                          </td>
+                        </div>
 
-                          {/* Note */}
-                          <td className="px-4 py-3 align-top">
+                        {/* Column 3: Proof Upload & Note */}
+                        <div className="lg:col-span-3 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {rule.documentPolicy !== "DISABLED" && (
+                              <label
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                                  needsProofNow
+                                    ? "border-crimson-500 bg-crimson-50 text-crimson-700 hover:bg-crimson-100"
+                                    : "border-stone-300 bg-white hover:border-brand-500 text-ink"
+                                }`}
+                              >
+                                <Upload className="w-3.5 h-3.5 text-brand-600" />
+                                <span>
+                                  {uploadingId === act.id
+                                    ? locale === "bn"
+                                      ? "আপলোড হচ্ছে..."
+                                      : "Uploading..."
+                                    : rule.documentPolicy === "REQUIRED"
+                                    ? locale === "bn"
+                                      ? "প্রমাণপত্র দিন *"
+                                      : "Attach Proof *"
+                                    : locale === "bn"
+                                    ? "ফাইল যুক্ত করুন"
+                                    : "Attach File"}
+                                </span>
+                                <input
+                                  type="file"
+                                  multiple
+                                  accept="image/*,.pdf"
+                                  onChange={(e) => handleFileUpload(act.id, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                            )}
+
                             <input
                               type="text"
-                              placeholder="Optional note..."
-                              value={state.notes}
-                              onChange={(e) =>
-                                updateRow(act.id, { notes: e.target.value })
+                              placeholder={
+                                locale === "bn" ? "সংক্ষিপ্ত নোট (ঐচ্ছিক)..." : "Short note (optional)..."
                               }
-                              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"
+                              value={state.notes}
+                              onChange={(e) => updateRow(act.id, { notes: e.target.value })}
+                              className="flex-1 min-w-[140px] px-3 py-2 border border-stone-200 rounded-xl text-xs bg-white focus:border-brand-500 outline-none"
                             />
-                          </td>
+                          </div>
 
-                          {/* Calculated Points */}
-                          <td className="px-4 py-3 align-top text-right">
-                            <span
-                              className={`inline-block font-bold text-sm ${
-                                pts > 0 ? "text-brand-600" : "text-slate-400"
-                              }`}
-                            >
-                              {pts}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {" "}
-                              / {cap}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          {state.files.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {state.files.map((f, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-brand-800"
+                                >
+                                  <Paperclip className="w-3 h-3 shrink-0" />
+                                  <span className="truncate max-w-[130px]">{f.originalName}</span>
+                                  <button
+                                    type="button"
+                                    aria-label="Remove file"
+                                    onClick={() =>
+                                      updateRow(act.id, {
+                                        files: state.files.filter((_, i) => i !== idx),
+                                      })
+                                    }
+                                    className="text-crimson-600 hover:text-crimson-700 ml-0.5"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Column 4: Desktop Score Badge */}
+                        <div className="hidden lg:flex lg:col-span-1 flex-col items-end justify-center pt-1">
+                          <span
+                            className={`text-lg font-extrabold tabular-nums ${
+                              pts > 0 ? "text-brand-700" : "text-stone-300"
+                            }`}
+                          >
+                            {pts}
+                          </span>
+                          <span className="text-[11px] text-ink-subtle tabular-nums">/ {cap}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
 
-      {/* Bottom Submit Bar */}
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={handleBulkSubmit}
-          disabled={submitting || !!uploadingId}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white rounded-xl text-sm font-semibold shadow-md"
-        >
-          <Send className="w-4 h-4" />
-          {submitting
-            ? "Submitting..."
-            : `Submit Filled Activities (${filledActivities.length})`}
-        </button>
+      {/* Floating Bottom Submit Dock — Always Easy to Tap on Mobile & Desktop */}
+      <div className="fixed bottom-[64px] lg:bottom-4 inset-x-0 z-30 px-3 sm:px-6 lg:pl-72 pointer-events-none">
+        <div className="max-w-5xl mx-auto pointer-events-auto bg-brand-950/95 backdrop-blur-md text-white rounded-2xl border border-brand-700/60 shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-brand-200 font-bold">
+                {locale === "bn" ? "আনুমানিক স্কোর" : "Estimated Score"}
+              </p>
+              <p className="text-lg font-extrabold tabular-nums leading-tight">
+                {totalBaseEst}
+                <span className="text-xs font-medium text-brand-200"> pts</span>
+                {totalBonusEst > 0 && (
+                  <span className="ml-1.5 text-xs font-bold text-gold-300">
+                    +{totalBonusEst} {t.bonus}
+                  </span>
+                )}
+              </p>
+            </div>
+
+            {missingProofActivities.length > 0 && (
+              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-crimson-600/25 border border-crimson-400/40 text-crimson-100 text-xs font-semibold">
+                <FileWarning className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {missingProofActivities.length}{" "}
+                  {locale === "bn" ? "টি প্রমাণপত্র বাকি" : "proof missing"}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleBulkSubmit}
+            disabled={submitting || !!uploadingId || filledActivities.length === 0}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 disabled:opacity-45 text-brand-950 text-sm font-extrabold shadow-md transition"
+          >
+            <Send className="w-4 h-4" />
+            <span>
+              {submitting
+                ? locale === "bn"
+                  ? "জমা হচ্ছে..."
+                  : "Submitting..."
+                : locale === "bn"
+                ? `রিপোর্ট জমা দিন (${filledActivities.length})`
+                : `Submit Report (${filledActivities.length})`}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

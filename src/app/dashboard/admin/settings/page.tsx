@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Save, Plus, Lock, Unlock } from "lucide-react";
+import { Save, Plus, Lock, Unlock, CheckCircle2 } from "lucide-react";
 
 interface PeriodItem {
   id: string;
@@ -94,6 +94,7 @@ export default function AdminSettingsPage() {
       body: JSON.stringify(newPeriod),
     });
     setNewPeriod({ code: "", name: "", type: "MONTHLY", startDate: "", endDate: "" });
+    setMessage("Scoring period created.");
     loadAll();
   }
 
@@ -107,52 +108,49 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">System Settings, Periods &amp; Rating Bands</h1>
-        <p className="text-sm text-slate-500">
-          Configure bonus calculation mode, scoring periods, performance rating bands, and inspect audit logs.
+    <div className="space-y-6">
+      <section className="civic-hero rounded-3xl p-5 sm:p-6 text-white shadow-lg border border-brand-700/40">
+        <p className="text-xs font-bold uppercase tracking-wider text-gold-200">
+          System Governance
         </p>
-      </div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
+          Settings, Periods &amp; Rating Bands
+        </h1>
+        <p className="text-xs sm:text-sm text-brand-100/85 mt-1">
+          Configure bonus mode, manage open/closed scoring periods, adjust rating bands, and review audit logs.
+        </p>
+      </section>
 
       {message && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+        <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-brand-800 text-sm font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-brand-600" />
           {message}
         </div>
       )}
 
       {/* System Settings */}
-      <form
-        onSubmit={saveSettings}
-        className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4"
-      >
-        <h2 className="text-lg font-bold text-slate-900">General &amp; Bonus Configuration</h2>
+      <form onSubmit={saveSettings} className="civic-card p-5 sm:p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">General &amp; Bonus Configuration</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              Organization Name
-            </label>
+            <label className="civic-label">Organization Name</label>
             <input
               value={settings.organizationName}
               onChange={(e) => setSettings({ ...settings, organizationName: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              className="civic-input"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              Base Max Score
-            </label>
+            <label className="civic-label">Base Max Score</label>
             <input
               type="number"
               value={settings.baseMaxScore}
               onChange={(e) => setSettings({ ...settings, baseMaxScore: Number(e.target.value) })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              className="civic-input tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              Bonus Calculation Mode
-            </label>
+            <label className="civic-label">Bonus Calculation Mode</label>
             <select
               value={settings.bonusMode}
               onChange={(e) =>
@@ -161,34 +159,28 @@ export default function AdminSettingsPage() {
                   bonusMode: e.target.value as "OUTSIDE_BASE" | "INSIDE_BASE",
                 })
               }
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              className="civic-input"
             >
               <option value="OUTSIDE_BASE">Outside 100 (Base + Bonus)</option>
               <option value="INSIDE_BASE">Inside 100 (Capped at Base Max)</option>
             </select>
           </div>
         </div>
-        <button
-          type="submit"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold"
-        >
+        <button type="submit" className="btn-primary">
           <Save className="w-4 h-4" /> Save Settings
         </button>
       </form>
 
       {/* Rating Bands */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Performance Rating Bands</h2>
-          <button
-            onClick={saveBands}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold"
-          >
+      <section className="civic-card p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-ink">Performance Rating Bands</h2>
+          <button type="button" onClick={saveBands} className="btn-primary px-3.5 py-2 text-xs">
             <Save className="w-3.5 h-3.5" /> Save Bands
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {bands.map((b, idx) => (
             <div key={idx} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center">
               <input
@@ -199,7 +191,7 @@ export default function AdminSettingsPage() {
                   setBands(copy);
                 }}
                 placeholder="Label (EN)"
-                className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm"
+                className="civic-input py-2"
               />
               <input
                 value={b.labelBn || ""}
@@ -209,7 +201,7 @@ export default function AdminSettingsPage() {
                   setBands(copy);
                 }}
                 placeholder="Label (বাংলা)"
-                className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm"
+                className="civic-input py-2"
               />
               <input
                 type="number"
@@ -220,7 +212,7 @@ export default function AdminSettingsPage() {
                   copy[idx].minScore = Number(e.target.value);
                   setBands(copy);
                 }}
-                className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm"
+                className="civic-input py-2 tabular-nums"
               />
               <input
                 type="number"
@@ -231,7 +223,7 @@ export default function AdminSettingsPage() {
                   copy[idx].maxScore = Number(e.target.value);
                   setBands(copy);
                 }}
-                className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm"
+                className="civic-input py-2 tabular-nums"
               />
               <input
                 type="color"
@@ -241,30 +233,30 @@ export default function AdminSettingsPage() {
                   copy[idx].color = e.target.value;
                   setBands(copy);
                 }}
-                className="h-9 w-full rounded-lg border border-slate-300 cursor-pointer"
+                className="h-10 w-full rounded-xl border border-stone-300 cursor-pointer p-1 bg-white"
               />
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* Scoring Periods */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 className="text-lg font-bold text-slate-900">Scoring Periods</h2>
-        <form onSubmit={createPeriod} className="grid grid-cols-1 sm:grid-cols-6 gap-2">
+      <section className="civic-card p-5 sm:p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">Scoring Periods</h2>
+        <form onSubmit={createPeriod} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           <input
             required
-            placeholder="Code (2026-12)"
+            placeholder="Code (2027-01)"
             value={newPeriod.code}
             onChange={(e) => setNewPeriod({ ...newPeriod, code: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-xl text-xs"
+            className="civic-input py-2 text-xs"
           />
           <input
             required
-            placeholder="Name (December 2026)"
+            placeholder="Name (January 2027)"
             value={newPeriod.name}
             onChange={(e) => setNewPeriod({ ...newPeriod, name: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-xl text-xs"
+            className="civic-input py-2 text-xs"
           />
           <select
             value={newPeriod.type}
@@ -274,7 +266,7 @@ export default function AdminSettingsPage() {
                 type: e.target.value as "DAILY" | "WEEKLY" | "MONTHLY",
               })
             }
-            className="px-3 py-2 border border-slate-300 rounded-xl text-xs"
+            className="civic-input py-2 text-xs"
           >
             <option value="MONTHLY">MONTHLY</option>
             <option value="WEEKLY">WEEKLY</option>
@@ -285,65 +277,69 @@ export default function AdminSettingsPage() {
             type="date"
             value={newPeriod.startDate}
             onChange={(e) => setNewPeriod({ ...newPeriod, startDate: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-xl text-xs"
+            className="civic-input py-2 text-xs"
           />
           <input
             required
             type="date"
             value={newPeriod.endDate}
             onChange={(e) => setNewPeriod({ ...newPeriod, endDate: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-xl text-xs"
+            className="civic-input py-2 text-xs"
           />
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1 px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-semibold"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add
+          <button type="submit" className="btn-primary py-2 text-xs">
+            <Plus className="w-3.5 h-3.5" /> Add Period
           </button>
         </form>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-stone-100">
           {periods.map((p) => (
-            <div key={p.id} className="py-2.5 flex items-center justify-between text-sm">
+            <div key={p.id} className="py-3 flex items-center justify-between gap-2 text-sm">
               <div>
-                <span className="font-semibold text-slate-900">{p.name}</span>{" "}
-                <span className="text-xs text-slate-500">({p.code} • {p.type})</span>
+                <span className="font-bold text-ink">{p.name}</span>{" "}
+                <span className="text-xs text-ink-subtle">
+                  ({p.code} • {p.type})
+                </span>
               </div>
               <button
+                type="button"
                 onClick={() => togglePeriodStatus(p)}
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                   p.status === "OPEN"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-200 text-slate-700"
+                    ? "bg-brand-50 text-brand-700 hover:bg-brand-100"
+                    : "bg-stone-200/80 text-ink-muted hover:bg-stone-300/80"
                 }`}
               >
-                {p.status === "OPEN" ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                {p.status === "OPEN" ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                 {p.status}
               </button>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* Audit Logs */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-        <h2 className="text-lg font-bold text-slate-900">Recent Audit Logs</h2>
-        <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 text-xs">
-          {logs.map((log) => (
-            <div key={log.id} className="py-2 flex items-center justify-between">
-              <div>
-                <span className="font-bold text-slate-800">{log.action}</span>{" "}
-                <span className="text-slate-500">
-                  ({log.entityType}:{log.entityId}) by {log.actor?.name || "System"}
+      <section className="civic-card p-5 sm:p-6 space-y-3">
+        <h2 className="text-base font-bold text-ink">Recent Audit Logs</h2>
+        <div className="max-h-64 overflow-y-auto divide-y divide-stone-100 text-xs">
+          {logs.length === 0 ? (
+            <p className="py-4 text-center text-ink-subtle">No audit logs recorded yet.</p>
+          ) : (
+            logs.map((log) => (
+              <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold text-brand-800">{log.action}</span>{" "}
+                  <span className="text-ink-muted">
+                    ({log.entityType}:{log.entityId}) by {log.actor?.name || "System"}
+                  </span>
+                </div>
+                <span className="text-ink-subtle tabular-nums">
+                  {new Date(log.createdAt).toLocaleString()}
                 </span>
               </div>
-              <span className="text-slate-400">
-                {new Date(log.createdAt).toLocaleString()}
-              </span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
