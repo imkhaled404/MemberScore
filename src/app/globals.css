@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --font-inter: "Inter", system-ui, sans-serif;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-bengali: "Hind Siliguri", system-ui, sans-serif;
+  }
+
   html,
   body {
     @apply overflow-x-hidden max-w-full;
