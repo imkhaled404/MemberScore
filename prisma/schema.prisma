@@ -247,6 +247,13 @@ model SubmissionFile {
   @@index([submissionId])
 }
 
+model FileBlob {
+  storedName String   @id
+  mimeType   String
+  content    Bytes
+  createdAt  DateTime @default(now())
+}
+
 model Approval {
   id            String           @id @default(cuid())
   submissionId  String

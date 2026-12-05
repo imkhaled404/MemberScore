@@ -121,14 +121,8 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
               item.href === "/dashboard"
                 ? pathname === "/dashboard"
                 : pathname.startsWith(item.href);
-            const bottomNavItems = [
-    { href: "/dashboard", label: locale === "bn" ? "স্কোর" : "Home", icon: LayoutDashboard, show: true },
-    { href: "/dashboard/submit", label: locale === "bn" ? "জমা" : "Submit", icon: PlusCircle, show: true },
-    { href: "/dashboard/approvals", label: locale === "bn" ? "অনুমোদন" : "Approve", icon: CheckSquare, show: isApprover },
-    { href: "/dashboard/profile", label: locale === "bn" ? "প্রোফাইল" : "Profile", icon: UserCircle, show: true },
-  ].filter((item) => item.show);
 
-  return (
+            return (
               <Link
                 key={item.href}
                 href={item.href}

@@ -29,6 +29,21 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   }
 
   const safeName = path.basename(fileRecord.storedName);
+
+  const blob = await prisma.fileBlob.findUnique({
+    where: { storedName: safeName },
+  });
+
+  if (blob) {
+    return new NextResponse(new Uint8Array(blob.content), {
+      status: 200,
+      headers: {
+        "Content-Type": fileRecord.mimeType,
+        "Content-Disposition": `inline; filename="${encodeURIComponent(fileRecord.originalName)}"`,
+      },
+    });
+  }
+
   const fullPath = path.join(UPLOAD_DIR, safeName);
 
   try {

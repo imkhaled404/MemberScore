@@ -133,7 +133,7 @@ async function main() {
   for (const u of usersToSeed) {
     const user = await prisma.user.upsert({
       where: { email: u.email },
-      update: { name: u.name, area: u.area },
+      update: {},
       create: {
         memberCode: u.memberCode,
         name: u.name,
@@ -191,9 +191,37 @@ async function main() {
   });
 
   // 6. Default Categories & Activities (from the KPI Scoring Sheet)
+  interface SeedRule {
+    measurementType: MeasurementType;
+    scoringMethod: ScoringMethod;
+    maxPoints: number;
+    pointsPerUnit?: number;
+    unitLabel?: string;
+    maxCap: number;
+    isBonus: boolean;
+    documentPolicy: DocumentPolicy;
+    approvalRequired: boolean;
+    subItemsConfig?: { key: string; label: string; maxPoints: number }[];
+  }
+  interface SeedCategory {
+    name: string;
+    nameBn: string;
+    description: string;
+    maxPoints: number;
+    sortOrder: number;
+    activities: {
+      name: string;
+      nameBn: string;
+      description: string;
+      sortOrder: number;
+      rule: SeedRule;
+      approvers: RoleCode[];
+    }[];
+  }
+
   const existingCategories = await prisma.scoringCategory.count();
   if (existingCategories === 0) {
-    const categoriesData = [
+    const categoriesData: SeedCategory[] = [
       {
         name: "Personal Discipline",
         nameBn: "ব্যক্তিগত শৃঙ্খলা",
